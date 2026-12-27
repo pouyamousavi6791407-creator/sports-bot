@@ -1,10 +1,10 @@
 name: unpack-zip
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - "*.zip"
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -15,22 +15,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unpack project zip into repo root
+      - name: Unpack zip (without .github)
         run: |
-          if ! ls *.zip >/dev/null 2>&1; then
-            echo "no zip found, nothing to do"
+          set -e
+          ZIP=$(ls *.zip 2>/dev/null | head -n1 || true)
+          if [ -z "$ZIP" ]; then
+            echo "No zip in repo root. Nothing to do."
             exit 0
           fi
-          ZIP=$(ls *.zip | head -n1)
-          unzip -q "$ZIP" -d /tmp/unz
+          echo "Found: $ZIP"
+          rm -rf /tmp/unz && mkdir -p /tmp/unz
+          python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall('/tmp/unz')" "$ZIP"
           SRC=$(find /tmp/unz -mindepth 1 -maxdepth 1 -type d | head -n1)
-          cp -a "$SRC"/. .
-          rm -f *.zip
+          if [ -z "$SRC" ]; then SRC=/tmp/unz; fi
+          tar --exclude='./.github' -C "$SRC" -cf - . | tar -C . -xf -
+          rm -f "$ZIP"
 
-      - name: Commit extracted files
+      - name: Commit and push
         run: |
           git config user.name "unpack-bot"
           git config user.email "unpack-bot@users.noreply.github.com"
           git add -A
-          git commit -m "unpack project from zip" || echo "nothing to commit"
-          git push
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+          else
+            git commit -m "unpack project from zip"
+            git push
+          fi

@@ -1,0 +1,36 @@
+name: unpack-zip
+
+on:
+  push:
+    paths:
+      - "*.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack project zip into repo root
+        run: |
+          if ! ls *.zip >/dev/null 2>&1; then
+            echo "no zip found, nothing to do"
+            exit 0
+          fi
+          ZIP=$(ls *.zip | head -n1)
+          unzip -q "$ZIP" -d /tmp/unz
+          SRC=$(find /tmp/unz -mindepth 1 -maxdepth 1 -type d | head -n1)
+          cp -a "$SRC"/. .
+          rm -f *.zip
+
+      - name: Commit extracted files
+        run: |
+          git config user.name "unpack-bot"
+          git config user.email "unpack-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "unpack project from zip" || echo "nothing to commit"
+          git push

@@ -1,0 +1,14 @@
+# Render Blueprint: connect the GitHub repo once, Render builds the Dockerfile.
+services:
+  - type: web
+    name: xbet-telegram-bot
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: BOT_TOKEN
+        sync: false            # secret: enter it in the Render dashboard, never in git
+      - key: XBET_MIRRORS
+        value: 1xbet.ng,1xlite-11151.pro,1xbet.co.ke,1xbet.ci,1xbet.ug
